@@ -1,0 +1,111 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>반짝이는 별과 은하수</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: black; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js';
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x000011);
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+    camera.position.z = 5;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    const loader = new THREE.TextureLoader();
+    const starTexture = loader.load('./star.png');
+
+    const starGroup = new THREE.Group();
+    scene.add(starGroup);
+
+    const milkyWayGroup = new THREE.Group();
+    scene.add(milkyWayGroup);
+
+    const createStars = (group, count, area, isMilkyWay = false) => {
+      const geometry = new THREE.BufferGeometry();
+      const positions = [];
+      const opacities = [];
+
+      for (let i = 0; i < count; i++) {
+        const x = (Math.random() - 0.5) * area;
+        const y = (Math.random() - 0.5) * (isMilkyWay ? area / 4 : area);
+        const z = -Math.random() * 500;
+        positions.push(x, y, z);
+        opacities.push(Math.random());  // 초기 반짝임 상태
+      }
+
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute('opacityFactor', new THREE.Float32BufferAttribute(opacities, 1));
+
+      const material = new THREE.PointsMaterial({
+        map: starTexture,
+        size: isMilkyWay ? 1.2 : 1.5,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        color: 0xffffff
+      });
+
+      const points = new THREE.Points(geometry, material);
+      points.userData = { opacities };  // 저장해두기
+      group.add(points);
+    };
+
+    // 일반 별 + 은하수 별 생성
+    createStars(starGroup, 1000, 200);
+    createStars(milkyWayGroup, 1500, 200, true);
+
+    // 마우스 따라 카메라 이동
+    let mouseX = 0, mouseY = 0;
+    document.addEventListener('mousemove', (event) => {
+      mouseX = (event.clientX - window.innerWidth / 2) / 100;
+      mouseY = (event.clientY - window.innerHeight / 2) / 100;
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      camera.position.x += (mouseX - camera.position.x) * 0.05;
+      camera.position.y += (-mouseY - camera.position.y) * 0.05;
+      camera.lookAt(scene.position);
+
+      // 별 반짝이기
+      [starGroup, milkyWayGroup].forEach(group => {
+        group.children.forEach(points => {
+          const time = Date.now() * 0.002;
+          const opacities = points.userData.opacities;
+          const attr = points.geometry.getAttribute('opacityFactor');
+
+          for (let i = 0; i < attr.count; i++) {
+            const base = opacities[i];
+            attr.array[i] = 0.5 + 0.5 * Math.sin(time + i + base * 10);
+          }
+          attr.needsUpdate = true;
+          points.material.opacity = 1.0;  // 전체 투명도
+        });
+      });
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
